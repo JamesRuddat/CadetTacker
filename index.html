@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cadet Promotion Tracker</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <header class="topbar no-print">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <h1>Cadet Promotion Tracker</h1>
+        <span id="unitBadgeTop" class="unit-pill hidden"></span>
+      </div>
+
+      <div class="actions">
+        <label for="fileInput" class="btn btn-secondary">
+          Select File (.xlsx / .csv)
+          <input id="fileInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+        </label>
+        <button id="btnClearData" type="button" class="btn btn-danger" disabled>Clear Sheet</button>
+        <button id="btnDownloadPdf" type="button" class="btn btn-primary" disabled>Download PDF</button>
+        <button id="btnPrint" type="button" class="btn btn-accent" disabled>Print Sheet</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <div id="statusToast" class="toast no-print hidden"></div>
+
+    <!-- Dropzone & Reference Date Bar -->
+    <section id="dropZone" class="dropzone no-print">
+      <div class="dropzone-info">
+        <div class="dropzone-title">
+          File: <span id="activeFileName" class="file-none">None loaded — drop .xlsx or .csv here</span>
+        </div>
+        <div class="dropzone-note">
+          Session-only local processing. No data is stored; closing this tab wipes all records.
+        </div>
+      </div>
+
+      <div class="ref-date-box">
+        <label for="refDateInput">Reference Date</label>
+        <input id="refDateInput" type="date" />
+      </div>
+    </section>
+
+    <!-- Controls Panel -->
+    <section id="filterControlsPanel" class="controls-card no-print hidden">
+      <div class="controls-grid">
+        <div class="field">
+          <label for="searchInput">Search</label>
+          <input id="searchInput" type="text" placeholder="Name or CAPID" />
+        </div>
+
+        <div class="field">
+          <label for="achvFilter">Promotion</label>
+          <select id="achvFilter"></select>
+        </div>
+
+        <div class="field">
+          <label for="statusFilter">Status</label>
+          <select id="statusFilter">
+            <option value="ALL">All Cadets</option>
+            <option value="READY_ALL">Ready (Eligible + Complete)</option>
+            <option value="ELIGIBLE_DATE">Eligibility Date Reached</option>
+            <option value="PT_ISSUE">PT Missing or Expired</option>
+            <option value="NEED_LEAD">Needs Leadership</option>
+            <option value="NEED_AE">Needs Aerospace</option>
+            <option value="NEED_CD">Needs Character Dev.</option>
+            <option value="NEED_DRILL">Needs Drill</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>View</label>
+          <div class="segmented">
+            <button id="viewRosterBtn" type="button" class="seg-btn active">Roster Matrix</button>
+            <button id="viewGroupedBtn" type="button" class="seg-btn">By Requirement</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls-footer">
+        <div class="checkbox-row">
+          <button id="btnToggleOldPromos" type="button" class="btn-toggle-pill active" aria-pressed="true">
+            Hide Old Promotions: ON
+          </button>
+
+          <label class="checkbox-label">
+            <input id="toggleNotes" type="checkbox" />
+            <span>Show PT Expiration Date</span>
+          </label>
+        </div>
+
+        <div class="sort-row">
+          <label for="sortSelect">Sort</label>
+          <select id="sortSelect">
+            <option value="name">Last Name</option>
+            <option value="eligibility">Eligibility Date</option>
+            <option value="missingCount">Items Needed</option>
+            <option value="achv">Promotion Order</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- Printable Sheet -->
+    <section id="mainSheetWrapper" class="hidden">
+      <div id="printableSheet" class="sheet">
+        <div class="sheet-header">
+          <div>
+            <div id="sheetSquadron" class="sheet-unit"></div>
+            <h2 id="sheetTitle" class="sheet-title">Cadet Promotion Sheet</h2>
+            <p class="sheet-meta no-print">
+              Report Date: <strong id="sheetReportDate"></strong> &bull;
+              Showing <strong id="sheetShowingCount">0</strong> of <strong id="sheetTotalCount">0</strong> &bull;
+              <span id="sheetFilterLabel"></span>
+            </p>
+          </div>
+
+          <div class="kpi-strip no-print">
+            <div class="kpi kpi-green">
+              <span id="statReady" class="kpi-val">0</span>
+              <span class="kpi-lbl">Ready</span>
+            </div>
+            <div class="kpi kpi-blue">
+              <span id="statEligDate" class="kpi-val">0</span>
+              <span class="kpi-lbl">Date Met</span>
+            </div>
+            <div class="kpi kpi-amber">
+              <span id="statPtIssue" class="kpi-val">0</span>
+              <span class="kpi-lbl">PT Needed</span>
+            </div>
+            <div class="kpi kpi-neutral">
+              <span id="statTestsNeeded" class="kpi-val">0</span>
+              <span class="kpi-lbl">Tests / CD</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="rosterViewContainer" class="table-wrap">
+          <table class="roster-table">
+            <thead>
+              <tr>
+                <th class="col-num">#</th>
+                <th class="col-cadet">Cadet</th>
+                <th class="col-achv">Promotion</th>
+                <th class="col-elig">Eligible</th>
+                <th class="col-req">PT</th>
+                <th class="col-req">Leadership</th>
+                <th class="col-req">Aerospace</th>
+                <th class="col-req">Char Dev</th>
+                <th class="col-req">Drill</th>
+                <th class="col-extra">Special</th>
+                <th class="col-req">Other</th>
+              </tr>
+            </thead>
+            <tbody id="rosterTableBody"></tbody>
+          </table>
+        </div>
+
+        <div id="groupedViewContainer" class="grouped-list hidden"></div>
+
+        <div class="sheet-footer no-print">
+          <span>CAPR 60-1: PT valid 180 days. Exams require &ge;80% or Interactive module (proctored exam required for Milestones). &ldquo;&mdash;&rdquo; = Not required for target.</span>
+          <span>Generated <span id="footerTimestamp"></span></span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
