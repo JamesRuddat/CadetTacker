@@ -1,9 +1,57 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cadet Promotion Tracker</title>
+  <title>CAP Cadet Promotion Tracker</title>
+  <meta name="description" content="Free browser-based Cadet Promotion Tracker. Upload an eServices Full Track Report (.xlsx or .csv) to check promotion eligibility, CPFT 180-day expiration, tests, and Honor Credit." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://fulltracking.netlify.app/" />
+  <link rel="icon" type="image/png" href="images/star.png" />
+  <link rel="apple-touch-icon" href="images/star.png" />
+  <link rel="manifest" href="site.webmanifest" />
+
+  <!-- Open Graph & Social Previews -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Cadet Promotion Tracker" />
+  <meta property="og:title" content="Cadet Promotion Tracker" />
+  <meta property="og:description" content="Upload your eServices Full Track Report (.xlsx or .csv) for instant CAPR 60-1 promotion readiness, CPFT expiration tracking, and printable sheets. 100% local browser processing." />
+  <meta property="og:image" content="https://fulltracking.netlify.app/images/og-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Cadet Promotion Tracker" />
+  <meta name="twitter:description" content="Instant CAPR 60-1 promotion readiness, CPFT 180-day tracking, and printable squadron sheets from your eServices Full Track Report." />
+  <meta name="twitter:image" content="https://fulltracking.netlify.app/images/og-preview.png" />
+
+  <!-- Structured Data (JSON-LD) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "CAP Cadet Promotion Tracker",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "All",
+    "browserRequirements": "Requires JavaScript",
+    "description": "Local, privacy-first cadet promotion tracker that parses eServices Full Track Reports (.xlsx or .csv) against requirements.",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "featureList": [
+      "CAPR 60-1 promotion readiness evaluation across Phases I–IV",
+      "Cadet Physical Fitness Test (CPFT) expiration tracking",
+      "Leadership and Aerospace Test vs. Cadet Interactive tracking",
+      "Honor Credit detection",
+      "Printable sign-off sheets and PDF export"
+    ]
+  }
+  </script>
+
   <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -11,13 +59,19 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body>
+
+<body data-page="roster">
 
   <header class="topbar no-print">
     <div class="container topbar-inner">
       <div class="brand">
         <h1>Cadet Promotion Tracker</h1>
         <span id="unitBadgeTop" class="unit-pill hidden"></span>
+        <nav class="tab-nav" aria-label="Views">
+          <a href="index.html" class="tab-link active" aria-current="page">By Roster</a>
+          <a href="requirements.html" class="tab-link">By Requirement</a>
+          <a href="stats.html" class="tab-link">Unit Stats</a>
+        </nav>
       </div>
 
       <div class="actions">
@@ -33,7 +87,7 @@
   </header>
 
   <main class="container main-content">
-    <div id="statusToast" class="toast no-print hidden"></div>
+    <div id="statusToast" class="toast no-print hidden" role="status" aria-live="polite"></div>
 
     <!-- Dropzone & Reference Date Bar -->
     <section id="dropZone" class="dropzone no-print">
@@ -42,13 +96,39 @@
           File: <span id="activeFileName" class="file-none">None loaded — drop .xlsx or .csv here</span>
         </div>
         <div class="dropzone-note">
-          Session-only local processing. No data is stored; closing this tab wipes all records.
+          Session-only local processing across tabs. Closing this browser tab wipes all records.
         </div>
       </div>
 
       <div class="ref-date-box">
         <label for="refDateInput">Reference Date</label>
         <input id="refDateInput" type="date" />
+      </div>
+    </section>
+
+    <!-- SEO & Onboarding Overview (Visible until a file is loaded) -->
+    <section id="emptyStateOverview" class="controls-card no-print">
+      <h2 class="sheet-title">Cadet Promotion Tracking (CAPR 60-1)</h2>
+      <p class="sheet-meta">
+        Drop your eServices <strong>Cadet Full Track Report</strong> (<code>.xlsx</code> or <code>.csv</code>) above to audit promotion readiness across General John F. Curry through General Carl A. Spaatz. All data stays strictly in your browser session and is never uploaded to a server.
+      </p>
+      <div class="controls-grid" style="margin-top: 12px;">
+        <div class="field">
+          <h3>By Roster</h3>
+          <p class="dropzone-note">View every cadet's eligibility date, 180-day CPFT status, Leadership, Aerospace, Character Development, Drill, and SDA progress at a glance.</p>
+        </div>
+        <div class="field">
+          <h3>By Requirement</h3>
+          <p class="dropzone-note">Group cadets by missing items to generate printable squadron testing and sign-off sheets for weekly meetings.</p>
+        </div>
+        <div class="field">
+          <h3>Unit Promotion Stats</h3>
+          <p class="dropzone-note">Analyze unit promotion pace against the 56-day cycle, Cadet Interactive vs. exam completion rates, and Honor Credit leaders.</p>
+        </div>
+        <div class="field">
+          <h3>Privacy-First Processing</h3>
+          <p class="dropzone-note">Zero backend storage—cadet CAPIDs and records remain in tab-scoped <code>sessionStorage</code> and erase automatically when the tab closes.</p>
+        </div>
       </div>
     </section>
 
@@ -80,11 +160,13 @@
         </div>
 
         <div class="field">
-          <label>View</label>
-          <div class="segmented">
-            <button id="viewRosterBtn" type="button" class="seg-btn active">Roster Matrix</button>
-            <button id="viewGroupedBtn" type="button" class="seg-btn">By Requirement</button>
-          </div>
+          <label for="sortSelect">Sort</label>
+          <select id="sortSelect">
+            <option value="achv">Promotion Order</option>
+            <option value="name">Last Name</option>
+            <option value="eligibility">Eligibility Date</option>
+            <option value="missingCount">Items Needed</option>
+          </select>
         </div>
       </div>
 
@@ -99,25 +181,14 @@
             <span>Show PT Expiration Date</span>
           </label>
         </div>
-
-        <div class="sort-row">
-          <label for="sortSelect">Sort</label>
-          <select id="sortSelect">
-            <option value="name">Last Name</option>
-            <option value="eligibility">Eligibility Date</option>
-            <option value="missingCount">Items Needed</option>
-            <option value="achv">Promotion Order</option>
-          </select>
-        </div>
       </div>
     </section>
 
-    <!-- Printable Sheet -->
+    <!-- Printable Roster Sheet -->
     <section id="mainSheetWrapper" class="hidden">
       <div id="printableSheet" class="sheet">
         <div class="sheet-header">
           <div>
-            <div id="sheetSquadron" class="sheet-unit"></div>
             <h2 id="sheetTitle" class="sheet-title">Cadet Promotion Sheet</h2>
             <p class="sheet-meta no-print">
               Report Date: <strong id="sheetReportDate"></strong> &bull;
@@ -135,29 +206,41 @@
               <span id="statEligDate" class="kpi-val">0</span>
               <span class="kpi-lbl">Date Met</span>
             </div>
-            <div class="kpi kpi-amber">
-              <span id="statPtIssue" class="kpi-val">0</span>
+            <div class="kpi kpi-amber" title="Need PT / Applicable">
+              <span id="statPtRatio" class="kpi-val">0 / 0</span>
               <span class="kpi-lbl">PT Needed</span>
             </div>
-            <div class="kpi kpi-neutral">
-              <span id="statTestsNeeded" class="kpi-val">0</span>
-              <span class="kpi-lbl">Tests / CD</span>
+            <div class="kpi kpi-neutral" title="Need Drill / Applicable">
+              <span id="statDrillRatio" class="kpi-val">0 / 0</span>
+              <span class="kpi-lbl">Drill Needed</span>
+            </div>
+            <div class="kpi kpi-neutral" title="Need Leadership / Applicable">
+              <span id="statLeadRatio" class="kpi-val">0 / 0</span>
+              <span class="kpi-lbl">Lead Needed</span>
+            </div>
+            <div class="kpi kpi-neutral" title="Need Aerospace / Applicable">
+              <span id="statAeRatio" class="kpi-val">0 / 0</span>
+              <span class="kpi-lbl">AE Needed</span>
+            </div>
+            <div class="kpi kpi-neutral" title="Need Character Dev / Applicable">
+              <span id="statCdRatio" class="kpi-val">0 / 0</span>
+              <span class="kpi-lbl">CD Needed</span>
             </div>
           </div>
         </div>
 
-        <div id="rosterViewContainer" class="table-wrap">
+        <div class="table-wrap">
           <table class="roster-table">
             <thead>
               <tr>
                 <th class="col-num">#</th>
                 <th class="col-cadet">Cadet</th>
                 <th class="col-achv">Promotion</th>
-                <th class="col-elig">Eligible</th>
-                <th class="col-req">PT</th>
+                <th class="col-req">Eligible On</th>
+                <th class="col-req">CPFT</th>
                 <th class="col-req">Leadership</th>
                 <th class="col-req">Aerospace</th>
-                <th class="col-req">Char Dev</th>
+                <th class="col-req">Char. Dev.</th>
                 <th class="col-req">Drill</th>
                 <th class="col-extra">Special</th>
                 <th class="col-req">Other</th>
@@ -167,16 +250,28 @@
           </table>
         </div>
 
-        <div id="groupedViewContainer" class="grouped-list hidden"></div>
-
         <div class="sheet-footer no-print">
-          <span>CAPR 60-1: PT valid 180 days. Exams require &ge;80% or Interactive module (proctored exam required for Milestones). &ldquo;&mdash;&rdquo; = Not required for target.</span>
+          <span>CAPR 60-1: PT valid 180 days. &#9733; = Honor Credit (both Test &amp; Interactive completed).
+            &ldquo;&mdash;&rdquo; = Not required for target.</span>
           <span>Generated <span id="footerTimestamp"></span></span>
         </div>
       </div>
     </section>
   </main>
 
-  <script src="app.js"></script>
+<footer class="site-footer no-print">
+    <div class="container site-footer-inner">
+      <span>Unofficial volunteer tool; not affiliated with or endorsed by Civil Air Patrol or the U.S. Air Force.</span>
+      <nav class="site-footer-links" aria-label="Footer Navigation">
+        <a href="index.html">By Roster</a>
+        <a href="requirements.html">By Requirement</a>
+        <a href="stats.html">Unit Stats</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="shared.js"></script>
+  <script src="roster.js"></script>
 </body>
+
 </html>

@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Unit Promotion Analytics</title>
+    <meta name="description" content="Analyze unit promotion pace, average days between promotions, Cadet Interactive vs. written test completion ratios, Honor Credit leaders, and top exam scorers." />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://fulltracking.netlify.app/stats.html" />
+    <link rel="icon" type="image/png" href="images/star.png" />
+    <link rel="apple-touch-icon" href="images/star.png" />
+    <link rel="manifest" href="site.webmanifest" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Cadet Promotion Tracker" />
+    <meta property="og:title" content="Unit Promotion Pace &amp; Exam Analytics" />
+    <meta property="og:description" content="Visualize unit promotion speed, Cadet Interactive vs. online exam usage, and all-time Honor Credit top scorers." />
+    <meta property="og:url" content="https://fulltracking.netlify.app/stats.html" />
+    <meta property="og:image" content="https://fulltracking.netlify.app/images/og-preview.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Unit Promotion Pace &amp; Exam Analytics" />
+    <meta name="twitter:description" content="Visualize unit promotion speed, Cadet Interactive vs. online exam usage, and all-time Honor Credit top scorers." />
+    <meta name="twitter:image" content="https://fulltracking.netlify.app/images/og-preview.png" />
+
+    <!-- Breadcrumb Structured Data -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Roster Matrix",
+          "item": "https://fulltracking.netlify.app/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Unit Stats",
+          "item": "https://fulltracking.netlify.app/stats.html"
+        }
+      ]
+    }
+    </script>
+
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+</head>
+
+<body data-page="stats">
+
+    <header class="topbar no-print">
+        <div class="container topbar-inner">
+            <div class="brand">
+                <h1>Cadet Promotion Tracker</h1>
+                <span id="unitBadgeTop" class="unit-pill hidden"></span>
+                <nav class="tab-nav" aria-label="Views">
+                    <a href="index.html" class="tab-link">By Roster</a>
+                    <a href="requirements.html" class="tab-link">By Requirement</a>
+                    <a href="stats.html" class="tab-link active" aria-current="page">Unit Stats</a>
+                </nav>
+            </div>
+
+            <div class="actions">
+                <label for="fileInput" class="btn btn-secondary">
+                    Select File (.xlsx / .csv)
+                    <input id="fileInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+                </label>
+                <button id="btnClearData" type="button" class="btn btn-danger" disabled>Clear Sheet</button>
+                <button id="btnDownloadPdf" type="button" class="btn btn-primary" disabled>Download PDF</button>
+                <button id="btnPrint" type="button" class="btn btn-accent" disabled>Print Sheet</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container main-content">
+        <div id="statusToast" class="toast no-print hidden" role="status" aria-live="polite"></div>
+
+        <!-- Dropzone & Scope Controls -->
+        <section id="dropZone" class="dropzone no-print">
+            <div class="dropzone-info">
+                <div class="dropzone-title">
+                    File: <span id="activeFileName" class="file-none">None loaded — drop .xlsx or .csv here</span>
+                </div>
+                <div class="dropzone-note">
+                    Unit promotion pace, interactive vs. written test ratios, and all-time top exam scorers.
+                </div>
+            </div>
+
+            <div class="stats-controls">
+                <div class="segmented" role="group" aria-label="Stats Scope">
+                    <button id="scopeCurrentBtn" type="button" class="seg-btn active">Current Promotions</button>
+                    <button id="scopeAllBtn" type="button" class="seg-btn">All-Time History</button>
+                </div>
+
+                <div class="ref-date-box">
+                    <label for="refDateInput">Reference Date</label>
+                    <input id="refDateInput" type="date" />
+                </div>
+            </div>
+        </section>
+
+        <!-- SEO & Onboarding Overview (Visible until a file is loaded) -->
+        <section id="emptyStateOverview" class="controls-card no-print">
+            <h2 class="sheet-title">Unit Promotion Pace &amp; Exam Performance Analytics</h2>
+            <p class="sheet-meta">
+                Load your unit's eServices Full Track Report (<code>.xlsx</code> or <code>.csv</code>) to benchmark average days between promotions against the 56-day CAPR 60-1 cycle, compare Cadet Interactive vs. written exam completion ratios, view cadet distribution across Phases I–IV, and highlight top Honor Credit exam scorers.
+            </p>
+        </section>
+
+        <!-- Printable Stats Report -->
+        <section id="mainSheetWrapper" class="hidden">
+            <div id="printableSheet" class="sheet stats-sheet">
+                <div class="sheet-header">
+                    <div>
+                        <h2 id="sheetTitle" class="sheet-title">Unit Promotion Statistics</h2>
+                        <p class="sheet-meta">
+                            Report Date: <strong id="sheetReportDate"></strong> &bull;
+                            <span id="statsScopeLabel">Current Promotions</span>
+                        </p>
+                    </div>
+
+                    <div class="kpi-strip">
+                        <div class="kpi kpi-blue">
+                            <span id="statAvgPromoDays" class="kpi-val">—</span>
+                            <span class="kpi-lbl">Avg Promotion</span>
+                        </div>
+                        <div class="kpi kpi-green">
+                            <span id="statTestVsIntVal" class="kpi-val">0 vs 0</span>
+                            <span id="statTestVsIntPct" class="kpi-lbl">Tests: 0%</span>
+                        </div>
+                        <div class="kpi kpi-amber">
+                            <span id="statHonorCount" class="kpi-val">0</span>
+                            <span class="kpi-lbl">&#9733; Honor Credits</span>
+                        </div>
+                        <div class="kpi kpi-neutral">
+                            <span id="statTotalExams" class="kpi-val">0</span>
+                            <span class="kpi-lbl">Exams Scored</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Visual Charts Grid -->
+                <div class="stats-grid-2">
+                    <!-- Graph 1: Interactive Modules vs. Tests (Donut + Breakdown Bars) -->
+                    <div class="stat-panel">
+                        <div class="stat-panel-head">
+                            <h3>Interactive Modules vs. Tests</h3>
+                            <span id="chartTestSummary" class="stat-sub">0 total completions</span>
+                        </div>
+                        <div id="chartTestVsIntContainer" class="chart-body"></div>
+                    </div>
+
+                    <!-- Graph 2: Average Days to Complete Each Item (Horizontal Bar Graph + 56d Marker) -->
+                    <div class="stat-panel">
+                        <div class="stat-panel-head">
+                            <h3>Average Days to Complete Each Item</h3>
+                            <span class="stat-sub">Dashed line = 56-day promotion cycle</span>
+                        </div>
+                        <div id="chartItemPaceContainer" class="chart-body"></div>
+                    </div>
+                </div>
+
+                <!-- Graph 3: Average Promotion Time by Award (Vertical Column Graph + 56d Target Line) -->
+                <div class="stat-panel">
+                    <div class="stat-panel-head">
+                        <h3>Average Promotion Time (Days Between Promotions)</h3>
+                        <span class="stat-sub">Green &le; 70 days &bull; Blue &gt; 70 days &bull; Dashed line = 56 days
+                            minimum</span>
+                    </div>
+                    <div id="chartPromoPaceContainer" class="chart-body"></div>
+                </div>
+
+                <!-- Cadets per Phase Breakdown -->
+                <div class="stat-panel">
+                    <div class="stat-panel-head">
+                        <h3>Current Cadets by Phase</h3>
+                        <span id="phaseTotalSummary" class="stat-sub">0 active cadets</span>
+                    </div>
+                    <div id="chartCadetsPerPhaseContainer" class="chart-body"></div>
+                </div>
+
+                <!-- Side-by-Side Top Scorers Leaderboards -->
+                <div class="stats-grid-2">
+                    <!-- Left: All-Time Career Average Top Scorers -->
+                    <div class="stat-panel">
+                        <div class="stat-panel-head">
+                            <h3>Top All-Time Average</h3>
+                            <span class="stat-sub">&#9733; = Earned Honor Credit (Test + Interactive)</span>
+                        </div>
+                        <div class="table-wrap">
+                            <table class="roster-table">
+                                <thead>
+                                    <tr>
+                                        <th class="col-num">#</th>
+                                        <th>Cadet</th>
+                                        <th class="cell-center">Average</th>
+                                        <th class="cell-center">Test</th>
+                                        <th class="cell-center">Int.</th>
+                                        <th class="cell-center">Honor</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="topAvgScorersBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Right: All-Time Highest Single Exam Scores -->
+                    <div class="stat-panel">
+                        <div class="stat-panel-head">
+                            <h3>Top Highest Single Exams</h3>
+                            <span class="stat-sub">&#9733; = Earned Honor Credit (Test + Interactive)</span>
+                        </div>
+                        <div class="table-wrap">
+                            <table class="roster-table">
+                                <thead>
+                                    <tr>
+                                        <th class="col-num">#</th>
+                                        <th>Cadet</th>
+                                        <th>Subject</th>
+                                        <th class="cell-center">Score</th>
+                                        <th class="cell-center">Honor</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="topSingleScorersBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sheet-footer">
+                    <span>&#9733; Honor Credit awarded when a cadet completes both the online exam and the interactive
+                        module for an achievement.</span>
+                    <span>Generated <span id="footerTimestamp"></span></span>
+                </div>
+            </div>
+        </section>
+    </main>
+
+<footer class="site-footer no-print">
+    <div class="container site-footer-inner">
+      <span>Unofficial volunteer tool; not affiliated with or endorsed by Civil Air Patrol or the U.S. Air Force.</span>
+      <nav class="site-footer-links" aria-label="Footer Navigation">
+        <a href="index.html">By Roster</a>
+        <a href="requirements.html">By Requirement</a>
+        <a href="stats.html">Unit Stats</a>
+      </nav>
+    </div>
+  </footer>
+
+    <script src="shared.js"></script>
+    <script src="stats.js"></script>
+</body>
+
+</html>
