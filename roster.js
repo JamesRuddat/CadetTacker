@@ -1,96 +1,107 @@
 "use strict";
 
-function renderGroupedView(cadets) {
-  const container = document.getElementById("groupedViewContainer");
-  if (!container) return;
+function renderRosterTable(cadets, historyByCapid) {
+  const tbody = document.getElementById("rosterTableBody");
+  if (!tbody) return;
 
-  const categories = [
-    { key: "Physical Fitness (PT)", subtitle: "Valid PT test required within 180 days" },
-    { key: "Character Development Forum", subtitle: "Monthly moral leadership forum" },
-    { key: "Leadership Exam / Interactive", subtitle: "Exam (≥80%), Interactive module, or Milestone exam" },
-    { key: "Aerospace Education Exam / Interactive", subtitle: "Exam (≥80%), Interactive module, or Mitchell AE exam" },
-    { key: "Drill & Ceremonies Test", subtitle: "Practical drill test (Achievements 1–8 & Wright Bros)" },
-    { key: "Achievement 1 Onboarding (Welcome / Expectations / Uniform)", subtitle: "Curry Achievement 1 items" },
-    { key: "Phase III/IV SDA (Staff Service / Oral / Tech Writing)", subtitle: "Staff Service, Oral Presentation, Tech Writing, Essay/Speech" },
-    { key: "Active Participation & Cadet Oath", subtitle: "Final Feedback meeting sign-offs" }
-  ];
+  if (cadets.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="11" class="empty-row">No cadets in ${escapeHtml(state.achvFilter === "ALL" ? "this report" : state.achvFilter)} match the active filter.</td></tr>`;
+    return;
+  }
 
-  const renderRankIcon = (c) => c.rankIcon
-    ? `<img src="${escapeHtml(c.rankIcon)}" alt="${escapeHtml(c.grade || c.achvName)}" class="rank-icon-sm" onerror="this.style.display='none'" />`
-    : "";
+  const rowsHtml = [];
 
-  const readyCadets = cadets.filter(c => c.isBoardReady);
+  cadets.forEach((c, idx) => {
+    const pastPromos = historyByCapid.get(c.CAPID) || [];
+    const hasPast = pastPromos.length > 0 && state.hideOldPromotions;
+    const isExpanded = hasPast && state.expandedCapids.has(c.CAPID);
+    const rowClass = c.isBoardReady ? "row-ready" : "";
 
-  let html = `
-    <div class="req-group-card ready-card">
-      <div class="req-group-head">
-        <div>
-          <h3>Ready for Promotion</h3>
-          <p>Eligibility date reached and all tests, PT, and Character Development complete</p>
-        </div>
-        <span class="count-pill">${readyCadets.length}</span>
-      </div>
-      <div class="req-group-grid">
-        ${readyCadets.length === 0
-      ? `<div class="st-na cell-status">No cadets ready in current selection.</div>`
-      : readyCadets.map(c => `
-              <div class="signoff-item">
-                <div>
-                  <div class="cadet-name">${escapeHtml(c.fullName)} <span class="cadet-id">(${escapeHtml(c.CAPID)})</span></div>
-                  <div class="signoff-item-sub">${renderRankIcon(c)}${escapeHtml(c.achvName)} &bull; Elig: ${escapeHtml(c.eligDateFormatted)}</div>
-                </div>
-                <div class="signoff-box"></div>
-              </div>
-            `).join("")
-    }
-      </div>
-    </div>
-  `;
+    const dotsButtonHtml = hasPast
+      ? `<button type="button" class="btn-dots no-print ${isExpanded ? "active" : ""}" data-capid="${escapeHtml(c.CAPID)}" title="Show ${pastPromos.length} past promotion(s)">&#8942;</button>`
+      : "";
 
-  categories.forEach(cat => {
-    const matchingCadets = cadets.filter(c => c.needed.some(n => n.category === cat.key));
-    if (matchingCadets.length === 0) return;
+    const approvedNote = c.isApprovedOld
+      ? `<span class="achv-approved-tag">(Approved)</span>`
+      : "";
 
-    html += `
-      <div class="req-group-card">
-        <div class="req-group-head">
-          <div>
-            <h3>${escapeHtml(cat.key)}</h3>
-            <p>${escapeHtml(cat.subtitle)}</p>
+    rowsHtml.push(`
+      <tr class="${rowClass}">
+        <td class="col-num">${idx + 1}</td>
+        <td>
+          <div class="cadet-line">
+            <span class="cadet-name-wrap">
+              <span class="cadet-name">${escapeHtml(c.fullName)}</span>
+              ${dotsButtonHtml}
+            </span>
+            <span class="cadet-id">${escapeHtml(c.CAPID)}</span>
           </div>
-          <span class="count-pill">${matchingCadets.length}</span>
-        </div>
-        <div class="req-group-grid">
-          ${matchingCadets.map(c => {
-      const specificItems = c.needed.filter(n => n.category === cat.key).map(n => n.label).join(", ");
-      return `
-              <div class="signoff-item">
-                <div>
-                  <div class="cadet-name">${escapeHtml(c.fullName)} <span class="cadet-id">(${escapeHtml(c.CAPID)})</span></div>
-                  <div class="signoff-item-sub">${renderRankIcon(c)}${escapeHtml(c.achvName)} &bull; <span class="signoff-needed">${escapeHtml(specificItems)}</span></div>
-                </div>
-                <div class="signoff-box"></div>
-              </div>
-            `;
-    }).join("")}
-        </div>
-      </div>
-    `;
+        </td>
+        <td>${renderPromotionBadgeHtml(c.achvName, approvedNote)}</td>
+        ${renderStatusCell(c.cells.elig)}
+        ${renderStatusCell(c.cells.pt)}
+        ${renderStatusCell(c.cells.lead)}
+        ${renderStatusCell(c.cells.ae)}
+        ${renderStatusCell(c.cells.cd)}
+        ${renderStatusCell(c.cells.drill)}
+        ${renderStatusCell(c.cells.extra)}
+        ${renderStatusCell(c.cells.board)}
+      </tr>
+    `);
+
+    if (isExpanded) {
+      pastPromos.forEach(oldRow => {
+        rowsHtml.push(`
+          <tr class="row-history-child">
+            <td class="col-num"></td>
+            <td><div class="history-indent">Past Promotion</div></td>
+            <td>${renderPromotionBadgeHtml(oldRow.achvName)}</td>
+            ${renderStatusCell(oldRow.cells.elig)}
+            ${renderStatusCell(oldRow.cells.pt)}
+            ${renderStatusCell(oldRow.cells.lead)}
+            ${renderStatusCell(oldRow.cells.ae)}
+            ${renderStatusCell(oldRow.cells.cd)}
+            ${renderStatusCell(oldRow.cells.drill)}
+            ${renderStatusCell(oldRow.cells.extra)}
+            ${renderStatusCell(oldRow.cells.board)}
+          </tr>
+        `);
+      });
+    }
   });
 
-  container.innerHTML = html;
+  tbody.innerHTML = rowsHtml.join("");
 }
 
 window.renderPage = function () {
   if (!updateCommonChrome()) return;
 
   const allEvaluated = state.rawCadets.map(c => evaluateCadet(c, state.reportDate));
+  const historyByCapid = buildHistoryMap(allEvaluated);
   const { baseRows, filtered } = getFilteredCadets(allEvaluated);
 
-  updateRosterKpiHeader(baseRows, filtered, " (By Requirement)");
-  renderGroupedView(filtered);
+  updateRosterKpiHeader(baseRows, filtered, "");
+  renderRosterTable(filtered, historyByCapid);
 };
 
 document.addEventListener("DOMContentLoaded", () => {
-  initSharedEvents("By_Requirement");
+  initSharedEvents("All_Promotions");
+
+  const rosterBody = document.getElementById("rosterTableBody");
+  if (rosterBody) {
+    rosterBody.addEventListener("click", (e) => {
+      const btn = e.target.closest(".btn-dots");
+      if (!btn) return;
+      const capid = btn.getAttribute("data-capid");
+      if (!capid) return;
+
+      if (state.expandedCapids.has(capid)) {
+        state.expandedCapids.delete(capid);
+      } else {
+        state.expandedCapids.add(capid);
+      }
+      saveSessionState();
+      window.renderPage();
+    });
+  }
 });

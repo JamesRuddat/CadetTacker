@@ -20,6 +20,13 @@ function getLatestMatchingRow(sortedRows, predicate) {
   return null;
 }
 
+function getCycleStartDate(cur, prev) {
+  if (prev && prev.aprDate) return prev.aprDate;
+  if (cur.joinDate) return cur.joinDate;
+  if (cur.eligDate) return addDays(cur.eligDate, -56);
+  return null;
+}
+
 function renderStatsPage(allEvaluated) {
   const isAllTime = state.statsScope === "all";
   const unitPrefix = state.unit ? `${state.unit} — ` : "";
@@ -35,14 +42,11 @@ function renderStatsPage(allEvaluated) {
   });
   byCadet.forEach(rows => rows.sort((a, b) => a.achvSortOrder - b.achvSortOrder));
 
-  // Scope A: Active/Latest work (used for tests, interactive modules, item pace, and leaderboards)
-  // Uses current unapproved row if the cadet has completed at least one item on it;
-  // otherwise falls back to their last completed promotion.
+  // Scope A: Active/Latest work (tests, interactive modules, item pace, and leaderboards)
   const currentActiveRows = [];
 
-  // Scope B: Completed promotions (used specifically for Days Between Promotions)
-  // Always picks each cadet's LAST completed promotion (with an aprDate) in Current mode,
-  // regardless of whether they have already started items on their next achievement.
+  // Scope B: Completed promotions (Days Between Promotions)
+  // Always picks each cadet's LAST completed promotion (with an aprDate) in Current mode
   const lastCompletedPromoRows = [];
 
   byCadet.forEach(rows => {
@@ -66,7 +70,7 @@ function renderStatsPage(allEvaluated) {
   const activeScopeSet = new Set(activeScopeRows);
   const promoScopeSet = new Set(isAllTime ? allEvaluated.filter(r => Boolean(r.aprDate)) : lastCompletedPromoRows);
 
-  // 1. Calculate Interactive vs. Written Test Counts (Scoped to activeScopeRows)
+  // 1. Calculate Interactive vs. Written Test Counts
   let leadTests = 0;
   let leadInts = 0;
   let aeTests = 0;
@@ -124,7 +128,7 @@ function renderStatsPage(allEvaluated) {
         <svg class="donut-svg" viewBox="0 0 100 100">
           <circle cx="50" cy="50" r="${radius}" fill="none" stroke="#e2e6ea" stroke-width="12"></circle>
           ${totalLeAe > 0 ? `
-            <circle cx="50" cy="50" r="${radius}" fill="none" stroke="#0284c7" stroke-width="12"
+            <circle cx="50" cy="50" r="${radius}" fill="none" stroke="#ba0c2f" stroke-width="12"
               stroke-dasharray="${circumference} ${circumference}" stroke-dashoffset="0"></circle>
             <circle cx="50" cy="50" r="${radius}" fill="none" stroke="#001489" stroke-width="12"
               stroke-dasharray="${testArc} ${circumference}" stroke-dashoffset="0"></circle>
@@ -140,7 +144,7 @@ function renderStatsPage(allEvaluated) {
         ${subjectBarsHtml}
         <div class="chart-legend">
           <span class="legend-item"><span class="legend-swatch" style="background:#001489"></span>Test (${totalTests})</span>
-          <span class="legend-item"><span class="legend-swatch" style="background:#0284c7"></span>Interactive (${totalInts})</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#ba0c2f"></span>Interactive (${totalInts})</span>
         </div>
       </div>
     </div>
@@ -157,24 +161,26 @@ function renderStatsPage(allEvaluated) {
     "Drill Test": []
   };
 
+  let totalApprovedRowsInFile = 0;
+
   byCadet.forEach(rows => {
     for (let i = 0; i < rows.length; i++) {
       const cur = rows[i];
+      if (cur.aprDate) totalApprovedRowsInFile++;
+
       const prev = i > 0 ? rows[i - 1] : null;
-      const cycleStart = (prev && prev.aprDate) ? prev.aprDate : cur.joinDate;
+      const cycleStart = getCycleStartDate(cur, prev);
       if (!cycleStart) continue;
 
-      // Promotion duration: uses promoScopeSet (Last completed promotion per cadet OR all-time completed promotions)
       if (promoScopeSet.has(cur) && cur.aprDate) {
         const dPromo = diffDays(cur.aprDate, cycleStart);
-        if (dPromo >= 1 && dPromo <= 1095) {
+        if (dPromo >= 0 && dPromo <= 1095) {
           allPromoDurations.push(dPromo);
           if (!promoDurationsByAward.has(cur.achvName)) promoDurationsByAward.set(cur.achvName, []);
           promoDurationsByAward.get(cur.achvName).push(dPromo);
         }
       }
 
-      // Item completion pace: uses activeScopeSet
       if (activeScopeSet.has(cur)) {
         const recordItem = (key, dt) => {
           if (!dt) return;
@@ -249,7 +255,10 @@ function renderStatsPage(allEvaluated) {
   }
 
   if (awardEntries.length === 0) {
-    promoPaceEl.innerHTML = `<div class="empty-row">Upload a full-history report with approved promotion dates (AprDate) to see promotion pace.</div>`;
+    const reasonMsg = totalApprovedRowsInFile === 0
+      ? "This report only contains unapproved current rows (no AprDate values). Export the full history report from eServices to view promotion pace."
+      : "Approved promotions were found, but prior promotion dates or JoinDate are missing to calculate days elapsed.";
+    promoPaceEl.innerHTML = `<div class="empty-row">${reasonMsg}</div>`;
   } else {
     const maxAwardDays = Math.max(70, ...awardEntries.map(e => e.avg || 0));
     const line56BottomPct = Math.min(100, Math.round((56 / maxAwardDays) * 100));
@@ -294,7 +303,7 @@ function renderStatsPage(allEvaluated) {
     `;
   }
 
-  // 3. Cadets per Phase (Active roster uses current unapproved target promotion; All-Time uses all records)
+  // 3. Cadets / Achievements per Phase
   const phaseSourceRows = isAllTime
     ? allEvaluated
     : allEvaluated.filter(r => !r.isApprovedOld);
@@ -345,7 +354,7 @@ function renderStatsPage(allEvaluated) {
     }).join("");
   }
 
-  // 4. Top Scorers & Honor Credit Leaderboard (Scoped to activeScopeRows)
+  // 4. Top Scorers & Honor Credit Leaderboard
   const cadetStatsMap = new Map();
   const singleExamEntries = [];
   let totalHonorCredits = 0;
@@ -417,8 +426,8 @@ function renderStatsPage(allEvaluated) {
     avgBody.innerHTML = avgRankings.map((c, idx) => {
       const star = c.honorCount > 0 ? `${renderHonorStarHtml("Honor Credit Earned")} ` : "";
       const honorCell = c.honorCount > 0
-        ? `<span class="">${renderHonorStarHtml("Honor Credit")} ${c.honorCount}</span>`
-        : `<span class="st-na"></span>`;
+        ? `<span class="honor-badge">${renderHonorStarHtml("Honor Credit")} ${c.honorCount}</span>`
+        : `<span class="st-na">&mdash;</span>`;
       return `
         <tr>
           <td class="col-num">${idx + 1}</td>
@@ -448,8 +457,8 @@ function renderStatsPage(allEvaluated) {
     singleBody.innerHTML = singleRankings.map((e, idx) => {
       const star = e.hasHonor ? `${renderHonorStarHtml("Honor Credit Earned")} ` : "";
       const honorCell = e.hasHonor
-        ? `<span class="">${renderHonorStarHtml("Honor Credit")}</span>`
-        : `<span class="st-na"></span>`;
+        ? `<span class="honor-badge">${renderHonorStarHtml("Honor Credit")} Honor</span>`
+        : `<span class="st-na">&mdash;</span>`;
       return `
         <tr>
           <td class="col-num">${idx + 1}</td>
