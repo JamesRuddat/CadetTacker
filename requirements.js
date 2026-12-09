@@ -36,7 +36,7 @@ function renderGroupedView(cadets) {
       : readyCadets.map(c => `
               <div class="signoff-item">
                 <div>
-                  <div class="cadet-name">${escapeHtml(c.fullName)} <span class="cadet-id">(${escapeHtml(c.CAPID)})</span></div>
+                  <div class="cadet-name">${renderUnitPillHtml(c)} ${escapeHtml(c.fullName)} <span class="cadet-id">(${escapeHtml(c.CAPID)})</span></div>
                   <div class="signoff-item-sub">${renderRankIcon(c)}${escapeHtml(c.achvName)} &bull; Elig: ${escapeHtml(c.eligDateFormatted)}</div>
                 </div>
                 <div class="signoff-box"></div>
@@ -66,7 +66,7 @@ function renderGroupedView(cadets) {
       return `
               <div class="signoff-item">
                 <div>
-                  <div class="cadet-name">${escapeHtml(c.fullName)} <span class="cadet-id">(${escapeHtml(c.CAPID)})</span></div>
+                  <div class="cadet-name">${renderUnitPillHtml(c)} ${escapeHtml(c.fullName)} <span class="cadet-id">(${escapeHtml(c.CAPID)})</span></div>
                   <div class="signoff-item-sub">${renderRankIcon(c)}${escapeHtml(c.achvName)} &bull; <span class="signoff-needed">${escapeHtml(specificItems)}</span></div>
                 </div>
                 <div class="signoff-box"></div>

@@ -1,7 +1,17 @@
 "use strict";
 
-const SESSION_STORAGE_KEY = "cap_promotion_tracker_session_v1";
+const SESSION_STORAGE_KEY = "cap_promotion_tracker_session_v2";
 const HONOR_STAR_ICON = "images/star.png";
+
+const UNIT_LAYER_PALETTE = [
+  { name: "CAP Blue",  hex: "#001871", tint: "rgba(0, 24, 113, 0.14)" },
+  { name: "CAP Red",   hex: "#ba0c2f", tint: "rgba(186, 12, 47, 0.14)" },
+  { name: "Emerald",   hex: "#15803d", tint: "rgba(21, 128, 61, 0.14)" },
+  { name: "Amber",     hex: "#b45309", tint: "rgba(180, 83, 9, 0.14)" },
+  { name: "Purple",    hex: "#6d28d9", tint: "rgba(109, 40, 217, 0.14)" },
+  { name: "Teal",      hex: "#0f766e", tint: "rgba(15, 118, 110, 0.14)" },
+  { name: "Slate",     hex: "#334155", tint: "rgba(51, 65, 85, 0.14)" }
+];
 
 const ALL_CAP_PROMOTIONS = [
   // Phase I — The Learning Phase (Airmen)
@@ -44,6 +54,13 @@ function getPromotionMeta(achvName) {
   };
 }
 
+function renderUnitPillHtml(c) {
+  const activeCount = Array.isArray(state.datasets) ? state.datasets.filter(d => d.enabled).length : 0;
+  if (activeCount <= 1 || !c || !c.unitLabel) return "";
+  const shortLabel = c.unitLabel.replace(/^[A-Z]{3}-[A-Z]{2}-/, "");
+  return `<span class="cadet-unit-tag" style="background-color:${escapeHtml(c.unitColor || "#001871")};" title="${escapeHtml(c.unitLabel)}">${escapeHtml(shortLabel)}</span>`;
+}
+
 function renderHonorStarHtml(titleText = "Honor Credit") {
   const safeTitle = escapeHtml(titleText);
   return `<img src="${escapeHtml(HONOR_STAR_ICON)}" alt="Honor Credit" title="${safeTitle}" class="honor-star-img" onerror="this.outerHTML='<span class=\\'honor-star\\' title=\\'${safeTitle}\\'>&#9733;</span>'" />`;
@@ -70,6 +87,7 @@ function createInitialState() {
     fileName: "",
     unit: "",
     reportDate: formatISODate(new Date()),
+    datasets: [],
     rawCadets: [],
     search: "",
     achvFilter: "ALL",
@@ -88,9 +106,37 @@ function getActivePage() {
   return document.body?.getAttribute("data-page") || "roster";
 }
 
+function syncMergedRawCadets() {
+  if (!Array.isArray(state.datasets)) state.datasets = [];
+  const enabledSets = state.datasets.filter(d => d.enabled);
+
+  state.rawCadets = enabledSets.flatMap(ds =>
+    ds.rawCadets.map(c => ({
+      ...c,
+      _datasetId: ds.id,
+      _unitLabel: ds.label,
+      _unitColor: ds.color.hex
+    }))
+  );
+
+  if (enabledSets.length === 1) {
+    state.unit = enabledSets[0].label;
+    state.fileName = enabledSets[0].fileName;
+  } else if (enabledSets.length > 1) {
+    state.unit = enabledSets.map(d => d.label).join(" vs ");
+    state.fileName = `${enabledSets.length} unit sheets overlaid`;
+  } else if (state.datasets.length > 0) {
+    state.unit = "All Layers Hidden";
+    state.fileName = `${state.datasets.length} unit sheet(s) loaded (hidden)`;
+  } else {
+    state.unit = "";
+    state.fileName = "";
+  }
+}
+
 function saveSessionState() {
   try {
-    if (!state.rawCadets || state.rawCadets.length === 0) {
+    if (!state.datasets || state.datasets.length === 0) {
       sessionStorage.removeItem(SESSION_STORAGE_KEY);
       return;
     }
@@ -98,7 +144,7 @@ function saveSessionState() {
       fileName: state.fileName,
       unit: state.unit,
       reportDate: state.reportDate,
-      rawCadets: state.rawCadets,
+      datasets: state.datasets,
       search: state.search,
       achvFilter: state.achvFilter,
       statusFilter: state.statusFilter,
@@ -119,7 +165,7 @@ function restoreSessionState() {
     const raw = sessionStorage.getItem(SESSION_STORAGE_KEY);
     if (!raw) return false;
     const saved = JSON.parse(raw);
-    if (!saved || !Array.isArray(saved.rawCadets) || saved.rawCadets.length === 0) {
+    if (!saved || !Array.isArray(saved.datasets) || saved.datasets.length === 0) {
       return false;
     }
 
@@ -127,7 +173,8 @@ function restoreSessionState() {
       fileName: String(saved.fileName || ""),
       unit: String(saved.unit || ""),
       reportDate: String(saved.reportDate || formatISODate(new Date())),
-      rawCadets: saved.rawCadets,
+      datasets: saved.datasets,
+      rawCadets: [],
       search: String(saved.search || ""),
       achvFilter: String(saved.achvFilter || "ALL"),
       statusFilter: String(saved.statusFilter || "ALL"),
@@ -137,6 +184,7 @@ function restoreSessionState() {
       showPtExpNotes: Boolean(saved.showPtExpNotes),
       statsScope: saved.statsScope === "all" ? "all" : "current"
     };
+    syncMergedRawCadets();
     return true;
   } catch (err) {
     sessionStorage.removeItem(SESSION_STORAGE_KEY);
@@ -149,6 +197,7 @@ function purgeAllSessionData(showConfirmation = true) {
     sessionStorage.removeItem(SESSION_STORAGE_KEY);
   } catch (_) {}
 
+  if (Array.isArray(state.datasets)) state.datasets.length = 0;
   if (Array.isArray(state.rawCadets)) state.rawCadets.length = 0;
   if (state.expandedCapids instanceof Set) state.expandedCapids.clear();
   state = createInitialState();
@@ -157,10 +206,102 @@ function purgeAllSessionData(showConfirmation = true) {
   if (fileInput) fileInput.value = "";
 
   syncSharedControls();
+  renderGlobalUnitLayerBar();
   if (typeof window.renderPage === "function") window.renderPage();
 
   if (showConfirmation) {
-    showToast("Session data cleared.", "success");
+    showToast("All unit sheets cleared.", "success");
+  }
+}
+
+function toggleUnitLayer(id) {
+  const ds = state.datasets.find(d => d.id === id);
+  if (!ds) return;
+  ds.enabled = !ds.enabled;
+  syncMergedRawCadets();
+  saveSessionState();
+  renderGlobalUnitLayerBar();
+  populateAchievementDropdown();
+  if (typeof window.renderPage === "function") window.renderPage();
+}
+
+function removeUnitLayer(id) {
+  state.datasets = state.datasets.filter(d => d.id !== id);
+  state.datasets.forEach((d, idx) => {
+    d.color = UNIT_LAYER_PALETTE[idx % UNIT_LAYER_PALETTE.length];
+  });
+  syncMergedRawCadets();
+  saveSessionState();
+  renderGlobalUnitLayerBar();
+  populateAchievementDropdown();
+  if (typeof window.renderPage === "function") window.renderPage();
+}
+
+function renderGlobalUnitLayerBar() {
+  let barEl = document.getElementById("globalUnitLayerBar");
+  if (!barEl) {
+    const mainEl = document.querySelector("main.main-content");
+    if (!mainEl) return;
+    barEl = document.createElement("section");
+    barEl.id = "globalUnitLayerBar";
+    barEl.className = "unit-layer-bar no-print";
+    mainEl.insertBefore(barEl, mainEl.firstChild);
+  }
+
+  if (!state.datasets || state.datasets.length === 0) {
+    barEl.classList.add("hidden");
+    return;
+  }
+
+  barEl.classList.remove("hidden");
+
+  const pillsHtml = state.datasets.map(ds => {
+    const cadetCount = new Set(ds.rawCadets.map(r => r.CAPID)).size;
+    const activeStyle = ds.enabled
+      ? `background-color:${ds.color.hex}; border-color:${ds.color.hex}; color:#ffffff;`
+      : `background-color:#ffffff; border-color:${ds.color.hex}; color:${ds.color.hex}; opacity:0.55;`;
+
+    return `
+      <div class="unit-chip ${ds.enabled ? "is-on" : "is-off"}" style="${activeStyle}">
+        <button type="button" class="unit-chip-toggle" data-unit-toggle="${ds.id}" title="Click to show/hide ${escapeHtml(ds.label)} across all pages">
+          <span class="unit-chip-dot" style="background:${ds.enabled ? "#ffffff" : ds.color.hex};"></span>
+          <span>${escapeHtml(ds.label)}</span>
+          <span class="unit-chip-count">(${cadetCount})</span>
+        </button>
+        <button type="button" class="unit-chip-remove" data-unit-remove="${ds.id}" title="Remove ${escapeHtml(ds.label)}">&times;</button>
+      </div>
+    `;
+  }).join("");
+
+  barEl.innerHTML = `
+    <div class="unit-layer-left">
+      <span class="unit-layer-title">Unit Overlays:</span>
+      <div class="unit-chip-list">${pillsHtml}</div>
+    </div>
+    <label for="addUnitOverlayInput" class="btn btn-secondary btn-sm-overlay">
+      + Add Unit Sheet
+      <input id="addUnitOverlayInput" type="file" accept=".xlsx,.xls,.csv" multiple class="hidden" />
+    </label>
+  `;
+
+  barEl.querySelectorAll("[data-unit-toggle]").forEach(btn => {
+    btn.addEventListener("click", () => toggleUnitLayer(btn.getAttribute("data-unit-toggle")));
+  });
+
+  barEl.querySelectorAll("[data-unit-remove]").forEach(btn => {
+    btn.addEventListener("click", e => {
+      e.stopPropagation();
+      removeUnitLayer(btn.getAttribute("data-unit-remove"));
+    });
+  });
+
+  const addInput = barEl.querySelector("#addUnitOverlayInput");
+  if (addInput) {
+    addInput.addEventListener("change", e => {
+      const files = Array.from(e.target.files || []);
+      files.forEach(f => handleFileUpload(f));
+      e.target.value = "";
+    });
   }
 }
 
@@ -280,11 +421,38 @@ function evaluateCadet(raw, refDateStr) {
   // 1. Eligibility Date
   const eligDate = parseDateSafe(raw.NextApprovalDate);
   const isDateEligible = isApprovedOld || (!eligDate ? achvNum === 1 : eligDate.getTime() <= refDate.getTime());
+
+  let eligStyle = "";
+  let eligTitle = "";
+
+  if (!isApprovedOld && isDateEligible) {
+    const daysOverdue = eligDate ? Math.max(0, diffDays(refDate, eligDate)) : 0;
+    if (daysOverdue > 0) {
+      // Smoothly ramp from 0 days overdue (green) to 60+ days overdue (CAP Red)
+      const ratio = Math.min(1, daysOverdue / 60);
+
+      // Background RGB: #dcfce7 (220, 252, 231) -> #fff1f3 (255, 241, 243) via warm tint
+      const bgR = Math.round(220 + (255 - 220) * Math.min(1, ratio * 1.4));
+      const bgG = Math.round(252 + (226 - 252) * ratio);
+      const bgB = Math.round(231 + (228 - 231) * ratio);
+
+      // Text RGB: #166534 (22, 101, 52) -> #ba0c2f (186, 12, 47)
+      const txtR = Math.round(22 + (186 - 22) * ratio);
+      const txtG = Math.round(101 + (12 - 101) * ratio);
+      const txtB = Math.round(52 + (47 - 52) * ratio);
+
+      eligStyle = `background-color: rgb(${bgR}, ${bgG}, ${bgB}); color: rgb(${txtR}, ${txtG}, ${txtB});`;
+      eligTitle = `${daysOverdue} day${daysOverdue === 1 ? "" : "s"} past eligibility date`;
+    }
+  }
+
   const eligCell = isApprovedOld
     ? { html: escapeHtml(`Apr ${formatCompactDate(aprDate)}`), tone: "done" }
     : {
         html: escapeHtml(eligDate ? formatCompactDate(eligDate) : (achvNum === 1 ? "Now" : "—")),
-        tone: isDateEligible ? "elig" : "board"
+        tone: isDateEligible ? "elig" : "board",
+        style: eligStyle,
+        title: eligTitle
       };
 
   // 2. Physical Fitness (180-day window)
@@ -480,7 +648,7 @@ function evaluateCadet(raw, refDateStr) {
     }
     if (!twDone && !isApprovedOld) {
       missingSda.push("Writing");
-      needed.push({ code: "TECHWRITE", label: "Technical Writing", category: "Phase III/IV SDA (Staff Service / Oral / Tech Writing)" });
+      needed.push({ code: "WRITE", label: "Technical Writing", category: "Phase III/IV SDA (Staff Service / Oral / Tech Writing)" });
     }
 
     if (isEaker) {
@@ -538,11 +706,16 @@ function evaluateCadet(raw, refDateStr) {
   const substantiveNeeded = needed.filter(n => n.code !== "OATH_ACTIVE");
   const isBoardReady = !isApprovedOld && isDateEligible && substantiveNeeded.length === 0;
 
+  const multiUnitActive = Array.isArray(state.datasets) && state.datasets.filter(d => d.enabled).length > 1;
+  const unitSuffix = multiUnitActive && raw._unitLabel ? ` [${raw._unitLabel}]` : "";
+
   return {
     CAPID: String(raw.CAPID || "").trim(),
     NameLast: String(raw.NameLast || "").trim(),
     NameFirst: String(raw.NameFirst || "").trim(),
-    fullName: `${String(raw.NameLast || "").trim()}, ${String(raw.NameFirst || "").trim()}`,
+    fullName: `${String(raw.NameLast || "").trim()}, ${String(raw.NameFirst || "").trim()}${unitSuffix}`,
+    unitLabel: raw._unitLabel || "",
+    unitColor: raw._unitColor || "#001871",
     achvName: achv,
     achvSortOrder: promoMeta.order,
     phase: promoMeta.phase,
@@ -618,11 +791,11 @@ function handleFileUpload(file) {
         }
       }
 
-      let detectedUnit = "";
+      let headerUnit = "";
       for (let r = 0; r < Math.min(8, rows.length); r++) {
         const rowText = rows[r].join(" ");
         const unitMatch = rowText.match(/\b([A-Z]{3}-[A-Z]{2}-\d{3})\b/);
-        if (unitMatch) detectedUnit = unitMatch[1];
+        if (unitMatch) headerUnit = unitMatch[1];
 
         const dateMatch = rowText.match(/(\d{1,2}\s+[A-Za-z]{3}\s+\d{4}|\d{1,2}\/\d{1,2}\/\d{4}|\d{4}-\d{2}-\d{2})/);
         if (dateMatch && rowText.toLowerCase().includes("report")) {
@@ -676,15 +849,19 @@ function handleFileUpload(file) {
         const capidStr = String(obj.CAPID || "").trim();
         if (!capidStr || !/^\d{5,7}$/.test(capidStr)) continue;
 
-        if (!detectedUnit) {
-          if (obj.ORGID && String(obj.ORGID).trim()) {
-            detectedUnit = String(obj.ORGID).trim();
-          } else if (obj.Region && obj.Wing && obj.Unit) {
-            const unitPad = String(obj.Unit).trim().padStart(3, "0");
-            detectedUnit = `${String(obj.Region).trim()}-${String(obj.Wing).trim()}-${unitPad}`;
-          }
+        let rowUnitLabel = headerUnit;
+        if (obj.ORGID && String(obj.ORGID).trim()) {
+          rowUnitLabel = String(obj.ORGID).trim();
+        } else if (obj.Region && obj.Wing && obj.Unit) {
+          const unitPad = String(obj.Unit).trim().padStart(3, "0");
+          rowUnitLabel = `${String(obj.Region).trim()}-${String(obj.Wing).trim()}-${unitPad}`;
+        } else if (obj.Unit && String(obj.Unit).trim()) {
+          rowUnitLabel = `Unit ${String(obj.Unit).trim().padStart(3, "0")}`;
+        } else if (!rowUnitLabel) {
+          rowUnitLabel = file.name.replace(/\.[^.]+$/, "");
         }
 
+        obj._detectedUnit = rowUnitLabel;
         parsedCadets.push(obj);
       }
 
@@ -693,26 +870,53 @@ function handleFileUpload(file) {
         return;
       }
 
-      if (Array.isArray(state.rawCadets)) state.rawCadets.length = 0;
+      if (!Array.isArray(state.datasets)) state.datasets = [];
       if (state.expandedCapids instanceof Set) state.expandedCapids.clear();
 
-      state.fileName = file.name;
-      state.unit = detectedUnit;
-      state.reportDate = detectedReportDate;
-      state.rawCadets = parsedCadets;
-      state.achvFilter = "ALL";
-      state.statusFilter = "ALL";
-      state.sortBy = "achv";
-      state.search = "";
-      state.hideOldPromotions = true;
+      // Group rows by detected unit so multi-unit spreadsheets split automatically
+      const byUnit = new Map();
+      parsedCadets.forEach(c => {
+        const key = c._detectedUnit;
+        if (!byUnit.has(key)) byUnit.set(key, []);
+        byUnit.get(key).push(c);
+      });
 
+      const addedLabels = [];
+      byUnit.forEach((unitRows, unitLabel) => {
+        const existingIdx = state.datasets.findIndex(d => d.label === unitLabel);
+        if (existingIdx >= 0) {
+          state.datasets[existingIdx].rawCadets = unitRows;
+          state.datasets[existingIdx].fileName = file.name;
+          state.datasets[existingIdx].enabled = true;
+        } else {
+          const color = UNIT_LAYER_PALETTE[state.datasets.length % UNIT_LAYER_PALETTE.length];
+          state.datasets.push({
+            id: "ds_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+            unitCode: unitLabel,
+            label: unitLabel,
+            fileName: file.name,
+            color,
+            enabled: true,
+            rawCadets: unitRows
+          });
+        }
+        addedLabels.push(unitLabel);
+      });
+
+      // Only update reportDate automatically when loading the very first unit
+      if (state.datasets.length === byUnit.size) {
+        state.reportDate = detectedReportDate;
+      }
+
+      syncMergedRawCadets();
       syncSharedControls();
       populateAchievementDropdown();
       saveSessionState();
+      renderGlobalUnitLayerBar();
       if (typeof window.renderPage === "function") window.renderPage();
 
       const uniqueCadets = new Set(parsedCadets.map(c => String(c.CAPID).trim())).size;
-      showToast(`Loaded ${uniqueCadets} cadets (${parsedCadets.length} promotion rows) from ${file.name}.`, "success");
+      showToast(`Added ${addedLabels.join(", ")} (${uniqueCadets} cadets) from ${file.name}.`, "success");
     } catch (err) {
       console.error(err);
       showToast("Unable to parse file. Ensure it is a valid .xlsx or .csv report.", "error");
@@ -816,7 +1020,9 @@ function populateAchievementDropdown() {
 
 function renderStatusCell(cell) {
   const content = cell.html !== undefined ? cell.html : escapeHtml(cell.text);
-  return `<td class="cell-center"><span class="cell-status st-${cell.tone}">${content}</span></td>`;
+  const styleAttr = cell.style ? ` style="${escapeHtml(cell.style)}"` : "";
+  const titleAttr = cell.title ? ` title="${escapeHtml(cell.title)}"` : "";
+  return `<td class="cell-center"><span class="cell-status st-${cell.tone}"${styleAttr}${titleAttr}>${content}</span></td>`;
 }
 
 function buildHistoryMap(allEvaluated) {
@@ -833,13 +1039,12 @@ function buildHistoryMap(allEvaluated) {
 }
 
 function updateCommonChrome() {
+  const hasDatasets = Array.isArray(state.datasets) && state.datasets.length > 0;
   const hasData = state.rawCadets.length > 0;
 
   const btnClear = document.getElementById("btnClearData");
-  const btnPdf = document.getElementById("btnDownloadPdf");
   const btnPrint = document.getElementById("btnPrint");
-  if (btnClear) btnClear.disabled = !hasData;
-  if (btnPdf) btnPdf.disabled = !hasData;
+  if (btnClear) btnClear.disabled = !hasDatasets;
   if (btnPrint) btnPrint.disabled = !hasData;
 
   const filterPanel = document.getElementById("filterControlsPanel");
@@ -853,7 +1058,7 @@ function updateCommonChrome() {
     if (emptyOverview) emptyOverview.classList.remove("hidden");
     if (sheetWrapper) sheetWrapper.classList.add("hidden");
     if (activeFileEl) {
-      activeFileEl.textContent = "None loaded — drop .xlsx or .csv here";
+      activeFileEl.textContent = hasDatasets ? state.fileName : "None loaded — drop .xlsx or .csv here";
       activeFileEl.className = "file-none";
     }
     if (unitBadgeTop) {
@@ -997,6 +1202,7 @@ function updateRosterKpiHeader(baseRows, filtered, pageSuffix = "") {
 function initSharedEvents(pdfSectionName = "All_Promotions") {
   const restored = restoreSessionState();
   syncSharedControls();
+  renderGlobalUnitLayerBar();
   if (restored) {
     populateAchievementDropdown();
   }
@@ -1079,9 +1285,10 @@ function initSharedEvents(pdfSectionName = "All_Promotions") {
 
   const fileInput = document.getElementById("fileInput");
   if (fileInput) {
+    fileInput.setAttribute("multiple", "multiple");
     fileInput.addEventListener("change", (e) => {
-      if (e.target.files && e.target.files[0]) {
-        handleFileUpload(e.target.files[0]);
+      if (e.target.files && e.target.files.length > 0) {
+        Array.from(e.target.files).forEach(f => handleFileUpload(f));
         e.target.value = "";
       }
     });
@@ -1106,8 +1313,8 @@ function initSharedEvents(pdfSectionName = "All_Promotions") {
     });
 
     dropZone.addEventListener("drop", (e) => {
-      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
-        handleFileUpload(e.dataTransfer.files[0]);
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        Array.from(e.dataTransfer.files).forEach(f => handleFileUpload(f));
       }
     });
   }
@@ -1124,46 +1331,6 @@ function initSharedEvents(pdfSectionName = "All_Promotions") {
     btnPrint.addEventListener("click", () => {
       if (state.rawCadets.length === 0) return;
       window.print();
-    });
-  }
-
-  const btnDownloadPdf = document.getElementById("btnDownloadPdf");
-  if (btnDownloadPdf) {
-    btnDownloadPdf.addEventListener("click", () => {
-      if (state.rawCadets.length === 0) return;
-      const element = document.getElementById("printableSheet");
-      const unitPart = state.unit ? `${state.unit.replace(/[^a-zA-Z0-9_-]/g, "_")}_` : "";
-      const pagePart = getActivePage() === "stats"
-        ? pdfSectionName
-        : (state.achvFilter === "ALL" ? pdfSectionName : state.achvFilter.replace(/[^a-zA-Z0-9_-]/g, "_"));
-      const filename = `CAP_${pagePart}_${unitPart}${state.reportDate}.pdf`;
-
-      if (typeof html2pdf !== "undefined") {
-        showToast("Generating PDF...", "success");
-        element.classList.add("pdf-export-mode");
-
-        const opt = {
-          margin: [0.35, 0.4, 0.35, 0.4],
-          filename: filename,
-          image: { type: "jpeg", quality: 0.98 },
-          html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0 },
-          jsPDF: { unit: "in", format: "letter", orientation: "landscape" },
-          pagebreak: { mode: ["avoid-all", "css", "legacy"] }
-        };
-
-        html2pdf()
-          .set(opt)
-          .from(element)
-          .save()
-          .then(() => {
-            element.classList.remove("pdf-export-mode");
-          })
-          .catch(() => {
-            element.classList.remove("pdf-export-mode");
-          });
-      } else {
-        window.print();
-      }
     });
   }
 }

@@ -289,13 +289,7 @@ body {
   background-repeat: no-repeat;
   background-position: center;
   background-size: 20px 20px;
-  transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23001489' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3Cpolyline points='17 8 12 3 7 8'/%3E%3Cline x1='12' y1='3' x2='12' y2='15'/%3E%3C/svg%3E");
-}
-
-.dropzone:hover,
-.dropzone.drag-active {
-  border-color: var(--cap-gray);
 }
 
 .dropzone:hover::before,
@@ -363,7 +357,6 @@ body {
   padding: 12px 16px;
   margin-bottom: 16px;
   background-color: #ffffff;
-  border: 0px solid var(--cap-gray);
   border-radius: 8px;
 }
 
@@ -484,7 +477,6 @@ body {
   isolation: isolate;
 }
 
-/* Fun Heritage CAP Propeller & Roundel Watermark */
 .sheet::before {
   content: "";
   position: absolute;
@@ -546,7 +538,6 @@ body {
   min-width: 78px;
   padding: 4px 8px;
   border-radius: 4px;
-  border: 0px solid var(--cap-gray);
   background-color: rgba(255, 255, 255, 0.9);
 }
 
@@ -571,25 +562,21 @@ body {
 
 .kpi-green {
   background-color: var(--status-green-bg);
-  border-color: var(--status-green-border);
   color: var(--status-green-text);
 }
 
 .kpi-blue {
   background-color: var(--cap-blue-tint);
-  border-color: #93c5fd;
   color: var(--cap-blue);
 }
 
 .kpi-amber {
   background-color: var(--cap-yellow-tint);
-  border-color: var(--cap-yellow);
   color: #854d0e;
 }
 
 .kpi-neutral {
   background-color: #ffffff;
-  border-color: var(--cap-gray);
   color: var(--text-muted);
 }
 
@@ -632,21 +619,9 @@ body {
   min-width: 170px;
 }
 
-.col-achv {
-  min-width: 88px;
-  text-align: center;
-}
-
-.col-elig {
-  min-width: 88px;
-  text-align: center;
-}
-
-.col-req {
-  min-width: 88px;
-  text-align: center;
-}
-
+.col-achv,
+.col-elig,
+.col-req,
 .col-extra {
   min-width: 88px;
   text-align: center;
@@ -726,7 +701,6 @@ body {
   font-weight: 700;
   color: var(--cap-blue);
   background-color: var(--cap-yellow-tint);
-  border: 0px solid var(--cap-yellow);
   border-radius: 4px;
 }
 
@@ -939,7 +913,6 @@ body {
   justify-content: space-between;
   gap: 6px;
   padding: 4px 8px;
-  border: 0px solid var(--cap-gray);
   border-radius: 4px;
   background-color: #ffffff;
   font-size: 11px;
@@ -966,7 +939,9 @@ body {
   flex-shrink: 0;
 }
 
-/* Unit Stats Panels & Charts */
+/* ==========================================================================
+   Unit Stats Panels & Charts
+   ========================================================================== */
 .stats-sheet {
   display: flex;
   flex-direction: column;
@@ -990,7 +965,6 @@ body {
 }
 
 .stat-panel {
-  border: 0px solid var(--cap-gray);
   border-radius: 6px;
   background-color: rgba(255, 255, 255, 0.94);
   overflow: hidden;
@@ -1026,17 +1000,27 @@ body {
 
 .chart-body {
   padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: max-content minmax(80px, 1fr) max-content;
+  column-gap: 8px;
+  row-gap: 8px;
+  align-items: center;
+}
+
+.chart-body > :not(.bar-row) {
+  grid-column: 1 / -1;
 }
 
 .bar-row {
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: 112px 1fr 84px;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 8px;
   font-size: 11px;
+  border-radius: 4px;
+  padding: 2px 4px;
+  margin: 0 -4px;
+  transition: background-color 0.15s ease;
 }
 
 .bar-label {
@@ -1045,6 +1029,11 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  transition: color 0.15s ease;
+}
+
+.bar-row:hover .bar-label {
+  color: var(--cap-blue);
 }
 
 .bar-track-wrap {
@@ -1060,28 +1049,85 @@ body {
   width: 100%;
   height: 100%;
   border-radius: 4px;
-  overflow: hidden;
+  overflow: visible;
   display: flex;
 }
 
-.bar-fill-test {
+.bar-track-inner:not(.range-track-inner) > div:hover {
+  transform: scaleY(1.28);
+  filter: brightness(1.12);
+  z-index: 5;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+}
+
+.bar-track-inner > div:first-child {
+  border-top-left-radius: 4px;
+  border-bottom-left-radius: 4px;
+}
+
+.bar-track-inner > div:last-child {
+  border-top-right-radius: 4px;
+  border-bottom-right-radius: 4px;
+}
+
+/* Individual Bar Segments & Single-Color Hover Highlight */
+.bar-fill-test,
+.bar-fill-int,
+.bar-fill-pace,
+.bar-fill-fast {
+  position: relative;
   height: 100%;
+  cursor: pointer;
+  transform-origin: center;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease, filter 0.15s ease;
+}
+
+.bar-fill-test,
+.bar-fill-pace {
   background-color: var(--cap-blue);
 }
 
 .bar-fill-int {
-  height: 100%;
-  background-color: #0284c7;
-}
-
-.bar-fill-pace {
-  height: 100%;
-  background-color: var(--cap-blue);
+  background-color: var(--cap-red);
 }
 
 .bar-fill-fast {
-  height: 100%;
   background-color: var(--status-green-text);
+}
+
+.bar-track-inner:has(> div:hover) > div:not(:hover) {
+  opacity: 0.4;
+}
+
+.bar-track-inner > div:hover {
+  transform: scaleY(1.28);
+  filter: brightness(1.12);
+  z-index: 5;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+}
+
+.bar-track-inner > div[data-tip]:hover::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%) scaleY(0.9);
+  transform-origin: bottom center;
+  background-color: var(--cap-yellow);
+  color: var(--cap-blue-dark);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 3px 7px;
+  border-radius: 4px;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  z-index: 20;
+}
+
+.bar-fill-int[data-tip]:hover::after {
+  background-color: var(--cap-red);
 }
 
 .benchmark-line-v {
@@ -1141,12 +1187,22 @@ body {
   position: relative;
   width: 112px;
   height: 112px;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .donut-svg {
   width: 100%;
   height: 100%;
   transform: rotate(-90deg);
+}
+
+.donut-svg circle {
+  transition: stroke-width 0.18s ease, opacity 0.15s ease;
+}
+
+.donut-wrap:hover .donut-svg circle {
+  stroke-width: 14;
 }
 
 .donut-center {
@@ -1157,6 +1213,7 @@ body {
   align-items: center;
   justify-content: center;
   text-align: center;
+  pointer-events: none;
 }
 
 .donut-pct {
@@ -1177,9 +1234,123 @@ body {
 
 .donut-bars {
   width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: max-content minmax(80px, 1fr) max-content;
+  column-gap: 8px;
+  row-gap: 8px;
+  align-items: center;
+}
+
+.donut-bars > :not(.bar-row) {
+  grid-column: 1 / -1;
+}
+
+/* Honor Credit Yellow Segment (Graph 1) */
+.bar-fill-honor {
+  position: relative;
+  height: 100%;
+  background-color: var(--cap-yellow);
+  cursor: pointer;
+  transform-origin: center;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease, filter 0.15s ease;
+}
+
+.bar-fill-honor[data-tip]:hover::after {
+  background-color: #ca8a04;
+  color: #ffffff;
+}
+
+/* Min-Max Range Bar + Average Dot (Graph 2) */
+.range-track-inner {
+  position: relative;
+  display: block;
+}
+
+.range-span-bar {
+  position: absolute;
+  top: 5px;
+  height: 6px;
+  border-radius: 3px;
+  background-color: rgba(0, 24, 113, 0.25);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.range-span-bar.is-fast {
+  background-color: rgba(22, 101, 52, 0.25);
+}
+
+.range-avg-dot {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background-color: var(--cap-blue);
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 7;
+}
+
+.range-avg-dot.is-fast {
+  background-color: var(--status-green-text);
+}
+
+.range-pt-dot {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  z-index: 6;
+}
+
+.range-pt-dot::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: rgba(0, 24, 113, 0.55);
+  transform: translate(-50%, -50%);
+  transition: width 0.14s ease, height 0.14s ease, background-color 0.14s ease;
+}
+
+.range-pt-dot:hover {
+  z-index: 20;
+}
+
+.range-pt-dot:hover::before {
+  width: 11px;
+  height: 11px;
+  background-color: var(--cap-yellow);
+}
+
+.range-pt-dot[data-tip]:hover::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  background-color: var(--cap-yellow);
+  color: var(--cap-blue-dark);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 3px 7px;
+  border-radius: 4px;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  z-index: 25;
 }
 
 /* Vertical Column Chart for Promotion Pace by Award */
@@ -1194,7 +1365,7 @@ body {
   display: flex;
   align-items: flex-end;
   gap: 6px;
-  padding: 0 4px;
+  padding: 0 88px 0 4px;  
   border-bottom: 1px solid var(--cap-gray);
 }
 
@@ -1219,6 +1390,128 @@ body {
   border-radius: 2px;
 }
 
+/* Vertical Range Bar + Average Dot + Individual Cadet Dots (Graph 3) */
+.col-item.is-range-col {
+  position: relative;
+  display: block;
+  cursor: default;
+}
+
+.col-item.is-range-col .col-val {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-bottom: 0;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.col-item.is-range-col:hover .col-val {
+  background-color: transparent;
+  color: var(--text-muted);
+}
+
+.col-range-bar {
+  position: absolute;
+  left: 50%;
+  width: 18px;
+  border-radius: 7px;
+  transform: translateX(-50%);
+  background-color: rgba(0, 24, 113, 0.25);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.col-range-bar.is-fast {
+  background-color: rgba(22, 101, 52, 0.25);
+}
+
+.col-range-bar.is-slow {
+  background-color: rgba(186, 12, 47, 0.17);
+}
+
+.col-avg-dot {
+  position: absolute;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background-color: var(--cap-blue);
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  transform: translate(-50%, 50%);
+  pointer-events: none;
+  z-index: 7;
+}
+
+.col-avg-dot.is-fast {
+  background-color: var(--status-green-text);
+}
+
+.col-avg-dot.is-slow {
+  background-color: var(--cap-red);
+}
+
+.col-pt-dot {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: transparent;
+  transform: translate(-50%, 50%);
+  cursor: pointer;
+  z-index: 6;
+}
+
+.col-pt-dot::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: rgba(0, 24, 113, 0.55);
+  transform: translate(-50%, -50%);
+  transition: width 0.14s ease, height 0.14s ease, background-color 0.14s ease;
+}
+
+.col-pt-dot.is-fast::before {
+  background-color: rgba(22, 101, 52, 0.55);
+}
+
+.col-pt-dot.is-slow::before {
+  background-color: rgba(186, 12, 47, 0.55);
+}
+
+.col-pt-dot:hover {
+  z-index: 20;
+}
+
+.col-pt-dot:hover::before {
+  width: 12px;
+  height: 12px;
+  background-color: var(--cap-yellow);
+}
+
+.col-pt-dot[data-tip]:hover::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  background-color: var(--cap-yellow);
+  color: var(--cap-blue-dark);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 3px 7px;
+  border-radius: 4px;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  z-index: 25;
+}
+
 .col-item {
   flex: 1;
   min-width: 34px;
@@ -1227,6 +1520,7 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
+  cursor: pointer;
 }
 
 .col-val {
@@ -1235,13 +1529,28 @@ body {
   color: var(--text-muted);
   margin-bottom: 2px;
   white-space: nowrap;
+  padding: 1px 4px;
+  border-radius: 3px;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.col-item:hover .col-val {
+  color: var(--cap-blue-dark);
+  background-color: var(--cap-yellow);
 }
 
 .col-bar {
   width: 100%;
   max-width: 28px;
   border-radius: 3px 3px 0 0;
-  transition: height 0.2s ease;
+  transform-origin: bottom center;
+  transition: height 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.15s ease, box-shadow 0.15s ease;
+}
+
+.col-item:hover .col-bar {
+  transform: scaleX(1.08) scaleY(1.05);
+  filter: brightness(1.12);
+  box-shadow: 0 -2px 8px rgba(0, 24, 113, 0.22);
 }
 
 .col-bar-fast {
@@ -1252,10 +1561,33 @@ body {
   background-color: var(--cap-blue);
 }
 
+.col-bar-slow {
+  background-color: var(--cap-red);
+}
+
+.benchmark-line-h.is-slow-line {
+  border-top-color: var(--cap-red);
+}
+
+.benchmark-tag.is-slow-tag {
+  background-color: var(--cap-red);
+  color: #ffffff;
+}
+
+.benchmark-line-h.is-step-line {
+  border-top: 1px dashed rgba(58, 12, 186, 0.45);
+}
+
+.benchmark-tag.is-step-tag {
+  background-color: var(--cap-red-tint);
+  color: var(--cap-red);
+  border: 1px solid rgba(186, 12, 47, 0.35);
+}
+
 .col-labels-row {
   display: flex;
   gap: 6px;
-  padding: 4px 4px 0;
+  padding: 4px 88px 0 4px;
 }
 
 .col-lbl {
@@ -1296,7 +1628,7 @@ body {
 }
 
 /* ==========================================================================
-   Bare-Minimum Print & PDF Export Mode — Never shows scrollbars or watermarks
+   Bare-Minimum Print & PDF Export Mode
    ========================================================================== */
 .pdf-export-mode .no-print {
   display: none !important;
@@ -1400,11 +1732,9 @@ body {
     print-color-adjust: exact !important;
   }
 
-  .no-print {
-    display: none !important;
-  }
-
-  .sheet::before {
+  .no-print,
+  .sheet::before,
+  .sheet-unit {
     display: none !important;
   }
 
@@ -1427,10 +1757,6 @@ body {
     border-bottom: none !important;
     padding-bottom: 4px !important;
     margin-bottom: 8px !important;
-  }
-
-  .sheet-unit {
-    display: none !important;
   }
 
   .sheet-title {
@@ -1562,4 +1888,112 @@ body {
   color: #ffffff;
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+/* Persistent Multi-Unit Overlay Bar (All Pages) */
+.unit-layer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  background-color: #ffffff;
+  border: 1px solid var(--cap-gray);
+  border-radius: 8px;
+}
+
+.unit-layer-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.unit-layer-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--cap-blue);
+}
+
+.unit-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.unit-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1.5px solid var(--cap-blue);
+  border-radius: 999px;
+  overflow: hidden;
+  font-size: 11.5px;
+  font-weight: 700;
+  transition: opacity 0.15s ease;
+}
+
+.unit-chip-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px 3px 9px;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.unit-chip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.unit-chip-count {
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+.unit-chip-remove {
+  padding: 3px 8px 3px 4px;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.8;
+}
+
+.unit-chip-remove:hover {
+  opacity: 1;
+  background-color: rgba(0, 0, 0, 0.15);
+}
+
+.btn-sm-overlay {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+/* Inline Unit Badge on Roster, Requirement & Stats Tables */
+.cadet-unit-tag {
+  display: inline-block;
+  padding: 1px 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #ffffff;
+  border-radius: 3px;
+  vertical-align: middle;
+}
+
+/* Per-unit colored dots when multiple units are overlaid */
+.range-pt-dot.is-multi-pt::before,
+.col-pt-dot.is-multi-pt::before {
+  background-color: var(--pt-color, rgba(0, 24, 113, 0.65));
 }
